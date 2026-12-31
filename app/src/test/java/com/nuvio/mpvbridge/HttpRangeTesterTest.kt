@@ -1,52 +1,49 @@
 package com.nuvio.mpvbridge
 
 import com.nuvio.mpvbridge.network.HttpRangeTester
-import com.sun.net.httpserver.HttpExchange
-import com.sun.net.httpserver.HttpServer
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.net.InetSocketAddress
 import java.net.ServerSocket
 
 class HttpRangeTesterTest {
 
-    private var server: HttpServer? = null
+    private var server: MockWebServer? = null
 
-    private fun startServer(handler: (HttpExchange) -> Unit): Int {
-        val s = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-        s.createContext("/") { exchange ->
-            try {
-                handler(exchange)
-            } finally {
-                exchange.close()
-            }
-        }
+    private fun startServer(dispatcher: Dispatcher): Int {
+        val s = MockWebServer()
+        s.dispatcher = dispatcher
         s.start()
         server = s
-        return s.address.port
+        return s.port
     }
 
     @After
     fun tearDown() {
-        server?.stop(0)
+        try {
+            server?.shutdown()
+        } catch (_: Exception) {
+        }
         server = null
     }
 
     @Test
     fun serverWithRangeSupportIsDetectedViaHead() {
-        val port = startServer { exchange ->
-            if (exchange.requestMethod.equals("HEAD", ignoreCase = true)) {
-                exchange.responseHeaders.add("Accept-Ranges", "bytes")
-                exchange.sendResponseHeaders(200, -1)
-            } else {
-                exchange.responseHeaders.add("Accept-Ranges", "bytes")
-                exchange.sendResponseHeaders(206, -1)
-            }
-        }
+        val port = startServer(object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse =
+                if (request.method.equals("HEAD", ignoreCase = true)) {
+                    MockResponse().setResponseCode(200).setHeader("Accept-Ranges", "bytes")
+                } else {
+                    MockResponse().setResponseCode(206)
+                }
+        })
 
         val result = HttpRangeTester("http://127.0.0.1:$port/stream/abc").test()
 
@@ -57,9 +54,9 @@ class HttpRangeTesterTest {
 
     @Test
     fun serverWithoutRangeSupportIsDetected() {
-        val port = startServer { exchange ->
-            exchange.sendResponseHeaders(200, -1)
-        }
+        val port = startServer(object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest) = MockResponse().setResponseCode(200)
+        })
 
         val result = HttpRangeTester("http://127.0.0.1:$port/stream/abc").test()
 
@@ -70,18 +67,16 @@ class HttpRangeTesterTest {
 
     @Test
     fun headFailureFallsBackToGetRange() {
-        val port = startServer { exchange ->
-            if (exchange.requestMethod.equals("HEAD", ignoreCase = true)) {
-                exchange.sendResponseHeaders(405, -1)
-            } else {
-                if (exchange.requestHeaders.getFirst("Range") == "bytes=0-1023") {
-                    exchange.responseHeaders.add("Content-Range", "bytes 0-1023/5000")
-                    exchange.sendResponseHeaders(206, -1)
+        val port = startServer(object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse =
+                if (request.method.equals("HEAD", ignoreCase = true)) {
+                    MockResponse().setResponseCode(405)
+                } else if (request.getHeader("Range") == "bytes=0-1023") {
+                    MockResponse().setResponseCode(206).setHeader("Content-Range", "bytes 0-1023/5000")
                 } else {
-                    exchange.sendResponseHeaders(400, -1)
+                    MockResponse().setResponseCode(400)
                 }
-            }
-        }
+        })
 
         val result = HttpRangeTester("http://127.0.0.1:$port/stream/abc").test()
 
@@ -91,14 +86,15 @@ class HttpRangeTesterTest {
     }
 
     @Test
-    fun headWithPositiveResponseButNoAcceptRangesFallsBackToGet() {
-        val port = startServer { exchange ->
-            if (exchange.requestMethod.equals("HEAD", ignoreCase = true)) {
-                exchange.sendResponseHeaders(200, -1)
-            } else {
-                exchange.sendResponseHeaders(206, -1)
-            }
-        }
+    fun headWithoutAcceptRangesFallsBackToGet() {
+        val port = startServer(object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse =
+                if (request.method.equals("HEAD", ignoreCase = true)) {
+                    MockResponse().setResponseCode(200)
+                } else {
+                    MockResponse().setResponseCode(206)
+                }
+        })
 
         val result = HttpRangeTester("http://127.0.0.1:$port/stream/abc").test()
 

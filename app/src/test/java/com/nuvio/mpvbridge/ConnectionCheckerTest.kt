@@ -1,31 +1,28 @@
 package com.nuvio.mpvbridge
 
 import com.nuvio.mpvbridge.network.ConnectionChecker
-import com.sun.net.httpserver.HttpServer
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.net.InetSocketAddress
 import java.net.ServerSocket
+import java.util.concurrent.TimeUnit
 
 class ConnectionCheckerTest {
 
-    private var server: HttpServer? = null
+    private var server: MockWebServer? = null
 
-    private fun startServer(handler: (com.sun.net.httpserver.HttpExchange) -> Unit): Int {
-        val s = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-        s.createContext("/") { exchange ->
-            try {
-                handler(exchange)
-            } finally {
-                exchange.close()
-            }
-        }
+    private fun startServer(dispatcher: Dispatcher): Int {
+        val s = MockWebServer()
+        s.dispatcher = dispatcher
         s.start()
         server = s
-        return s.address.port
+        return s.port
     }
 
     private fun closedPort(): Int {
@@ -37,13 +34,18 @@ class ConnectionCheckerTest {
 
     @After
     fun tearDown() {
-        server?.stop(0)
+        try {
+            server?.shutdown()
+        } catch (_: Exception) {
+        }
         server = null
     }
 
     @Test
     fun accessibleLocalServerReturnsSuccess() {
-        val port = startServer { exchange -> exchange.sendResponseHeaders(200, -1) }
+        val port = startServer(object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest) = MockResponse().setResponseCode(200)
+        })
         val result = ConnectionChecker("http://127.0.0.1:$port/stream/abc", maxAttempts = 1).check()
 
         assertTrue(result.success)
@@ -62,8 +64,10 @@ class ConnectionCheckerTest {
 
     @Test
     fun serverStoppedDuringPreparationIsReported() {
-        val port = startServer { exchange -> exchange.sendResponseHeaders(200, -1) }
-        server?.stop(0)
+        val port = startServer(object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest) = MockResponse().setResponseCode(200)
+        })
+        server?.shutdown()
         server = null
 
         val result = ConnectionChecker("http://127.0.0.1:$port/stream/abc", maxAttempts = 1).check()
@@ -74,7 +78,9 @@ class ConnectionCheckerTest {
 
     @Test
     fun httpErrorIsReportedWithCode() {
-        val port = startServer { exchange -> exchange.sendResponseHeaders(503, -1) }
+        val port = startServer(object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest) = MockResponse().setResponseCode(503)
+        })
         val result = ConnectionChecker("http://127.0.0.1:$port/stream/abc", maxAttempts = 1).check()
 
         assertFalse(result.success)
@@ -84,13 +90,10 @@ class ConnectionCheckerTest {
 
     @Test
     fun timeoutIsDistinguished() {
-        val port = startServer { exchange ->
-            try {
-                Thread.sleep(1500)
-                exchange.sendResponseHeaders(200, -1)
-            } catch (_: Exception) {
-            }
-        }
+        val port = startServer(object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest) =
+                MockResponse().setResponseCode(200).setHeadersDelay(2, TimeUnit.SECONDS)
+        })
         val result = ConnectionChecker(
             "http://127.0.0.1:$port/stream/abc",
             connectTimeoutMs = 1000,
