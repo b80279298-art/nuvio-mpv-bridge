@@ -52,7 +52,7 @@ class HttpRangeTester(
             code == 206 -> RangeTestResult(true, "GET", code)
             code == 200 -> RangeTestResult(false, "GET", code, "Servidor ignorou o cabeçalho Range (HTTP 200)")
             code == 416 -> RangeTestResult(true, "GET", code, "Servidor reconhece Range, mas rejeitou o intervalo")
-            in 400..499 -> RangeTestResult(false, "GET", code, "HTTP $code")
+            code in 400..499 -> RangeTestResult(false, "GET", code, "HTTP $code")
             else -> RangeTestResult(false, "GET", code, "HTTP $code")
         }
     }
