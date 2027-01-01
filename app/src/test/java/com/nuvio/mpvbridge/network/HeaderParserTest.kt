@@ -29,7 +29,7 @@ class HeaderParserTest {
 
     @Test
     fun ignoresInvalidEntries() {
-        val result = HeaderParser.fromArray(arrayOf("", "no-colon", ": vazio"))
+        val result = HeaderParser.fromArray(arrayOf("", ": vazio", "sem-dois-pontos"))
         assertTrue(result.isEmpty())
     }
 
