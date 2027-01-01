@@ -12,3 +12,6 @@ captures/
 app/release/
 libs/
 *.apk
+app/libs/
+app/src/main/jniLibs/
+app/src/main/assets/

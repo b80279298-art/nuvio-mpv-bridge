@@ -13,7 +13,7 @@ android {
         minSdk = 29
         targetSdk = 34
         versionCode = 2
-        versionName = "2.0.0-v2-sdk34"
+        versionName = "2.0.1-v2"
     }
 
     splits {
@@ -85,7 +85,7 @@ kotlin {
 }
 
 dependencies {
-    implementation(project(":libmpv-aar"))
+    implementation(files("libs/libmpv-classes.jar"))
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.7")
