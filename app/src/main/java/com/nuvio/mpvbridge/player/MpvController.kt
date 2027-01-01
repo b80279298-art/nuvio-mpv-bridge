@@ -5,8 +5,8 @@ import android.net.Uri
 import android.util.Base64
 import android.view.Surface
 import com.nuvio.mpvbridge.ReceivedStream
-import is.xyz.mpv.MPV
-import is.xyz.mpv.MPVNode
+import `is`.xyz.mpv.MPV
+import `is`.xyz.mpv.MPVNode
 import java.io.File
 import java.security.KeyStore
 import java.security.cert.X509Certificate
