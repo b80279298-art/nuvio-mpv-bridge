@@ -69,7 +69,8 @@ class MpvController(context: Context) {
     private val mpvDir = File(appContext.filesDir, "mpv").apply { mkdirs() }
     private val logs = ArrayDeque<LogLine>()
     private var mpv: MPV? = null
-    private var surfaceAttached = false
+    @Volatile private var surfaceReady = false
+    @Volatile private var pendingStream: ReceivedStream? = null
     private var lastStream: ReceivedStream? = null
 
     private val caFile: File by lazy { writeCaBundle() }
@@ -160,7 +161,7 @@ class MpvController(context: Context) {
                 "config-dir" to mpvDir.path,
                 "gpu-shader-cache-dir" to appContext.cacheDir.path,
                 "icc-cache-dir" to appContext.cacheDir.path,
-                "vo" to "null",
+                "vo" to "gpu",
                 "gpu-context" to "android",
                 "hwdec" to "mediacodec,mediacodec-copy",
                 "tls-verify" to "yes",
@@ -174,9 +175,9 @@ class MpvController(context: Context) {
                 "ytdl" to "no",
                 "idle" to "yes",
                 "cache" to "yes",
-                "demuxer-max-bytes" to "512MiB",
+                "demuxer-max-bytes" to "128MiB",
                 "demuxer-max-back-bytes" to "32MiB",
-                "demuxer-readahead-secs" to "600"
+                "demuxer-readahead-secs" to "30"
             )
             val bundle = caFile
             if (bundle.exists() && bundle.length() > 0L) {
@@ -239,25 +240,34 @@ class MpvController(context: Context) {
                 subtitleTracks = emptyList()
             )
         }
-        if (unsupported != null) return
-        executor.execute {
-            val m = mpv ?: return@execute
-            val target = playable(stream.url)
-            val options = buildList {
-                val headerList = headerFields(stream.headers)
-                if (headerList != null) add(headerList)
-                if (stream.startMs > 0L) add("start=${seconds(stream.startMs)}")
-            }
-            val args = buildList {
-                add("loadfile")
-                add(target)
-                add("replace")
-                add("-1")
-                if (options.isNotEmpty()) add(options.joinToString(","))
-            }
-            m.command(*args.toTypedArray())
-            m.setPropertyBoolean("pause", false)
+        if (unsupported != null) {
+            pendingStream = null
+            return
         }
+        pendingStream = stream
+        if (surfaceReady) executor.execute { startPendingLocked() }
+    }
+
+    private fun startPendingLocked() {
+        if (!surfaceReady) return
+        val stream = pendingStream ?: return
+        val m = mpv ?: return
+        pendingStream = null
+        val target = playable(stream.url)
+        val options = buildList {
+            val headerList = headerFields(stream.headers)
+            if (headerList != null) add(headerList)
+            if (stream.startMs > 0L) add("start=${seconds(stream.startMs)}")
+        }
+        val args = buildList {
+            add("loadfile")
+            add(target)
+            add("replace")
+            add("-1")
+            if (options.isNotEmpty()) add(options.joinToString(","))
+        }
+        m.command(*args.toTypedArray())
+        m.setPropertyBoolean("pause", false)
     }
 
     fun restart() {
@@ -303,13 +313,14 @@ class MpvController(context: Context) {
     fun onSurfaceCreated(surface: Surface, width: Int, height: Int) {
         executor.execute {
             val m = mpv ?: return@execute
-            runCatching {
+            val attached = runCatching {
                 m.attachSurface(surface)
-                m.setOptionString("force-window", "yes")
-                m.setPropertyString("vo", VO)
                 if (width > 0 && height > 0) m.setPropertyString("android-surface-size", "${width}x$height")
+            }.isSuccess
+            if (attached) {
+                surfaceReady = true
+                startPendingLocked()
             }
-            surfaceAttached = true
         }
     }
 
@@ -317,21 +328,19 @@ class MpvController(context: Context) {
         if (width <= 0 || height <= 0) return
         executor.execute {
             val m = mpv ?: return@execute
-            if (surfaceAttached) runCatching { m.setPropertyString("android-surface-size", "${width}x$height") }
+            if (surfaceReady) runCatching { m.setPropertyString("android-surface-size", "${width}x$height") }
         }
     }
 
     fun onSurfaceDestroyed() {
         executor.execute {
+            if (!surfaceReady) return@execute
+            surfaceReady = false
             val m = mpv ?: return@execute
             runCatching {
-                if (surfaceAttached) {
-                    m.setPropertyString("vo", "null")
-                    m.setOptionString("force-window", "no")
-                    m.detachSurface()
-                }
+                m.setPropertyBoolean("pause", true)
+                m.detachSurface()
             }
-            surfaceAttached = false
         }
     }
 
@@ -342,8 +351,8 @@ class MpvController(context: Context) {
             runCatching {
                 m.removeObserver(observer)
                 m.removeLogObserver(logObserver)
-                if (surfaceAttached) {
-                    m.setPropertyString("vo", "null")
+                if (surfaceReady) {
+                    surfaceReady = false
                     m.detachSurface()
                 }
                 m.close()

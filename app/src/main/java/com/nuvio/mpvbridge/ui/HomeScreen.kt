@@ -61,7 +61,7 @@ fun HomeScreen() {
         )
         Spacer(Modifier.height(28.dp))
         Text(
-            text = "Versão 2.0.0 - GPL-3.0 - libmpv/FFmpeg (licenças em assets/licenses)",
+            text = "Versão 2.0.4 - GPL-3.0 - libmpv/FFmpeg (licenças em assets/licenses)",
             color = MutedColor,
             fontSize = 11.sp,
             textAlign = TextAlign.Center

@@ -634,7 +634,7 @@ private fun DiagnosticsDialog(
 }
 
 private fun buildDiagnostics(stream: ReceivedStream, state: PlayerUiState, probe: String?): String = buildString {
-    appendLine("Nuvio MPV Bridge 2.0.0 (GPL-3.0)")
+    appendLine("Nuvio MPV Bridge 2.0.4 (GPL-3.0)")
     appendLine("Motor: MPV ${state.mpvVersion.ifBlank { "?" }} / FFmpeg ${state.ffmpegVersion.ifBlank { "?" }}")
     appendLine("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
     appendLine("Fonte: ${state.sourceKind.ifBlank { "?" }}")
