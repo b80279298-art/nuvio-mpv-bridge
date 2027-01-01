@@ -6,34 +6,6 @@
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
 
-    <queries>
-        <intent>
-            <action android:name="android.intent.action.VIEW" />
-            <data android:scheme="http" android:mimeType="video/*" />
-            <data android:scheme="https" android:mimeType="video/*" />
-        </intent>
-        <intent>
-            <action android:name="android.intent.action.VIEW" />
-            <data android:scheme="http" android:mimeType="application/octet-stream" />
-            <data android:scheme="https" android:mimeType="application/octet-stream" />
-        </intent>
-        <intent>
-            <action android:name="android.intent.action.VIEW" />
-            <data android:scheme="content" android:mimeType="video/*" />
-        </intent>
-        <intent>
-            <action android:name="android.intent.action.VIEW" />
-            <data android:scheme="http" />
-            <data android:scheme="https" />
-        </intent>
-        <package android:name="is.xyz.mpv" />
-        <package android:name="org.mpv.android" />
-        <package android:name="com.mpv.ex" />
-        <package android:name="com.mpv.nova" />
-        <package android:name="com.mpvnova" />
-        <package android:name="com.mmpv.player" />
-    </queries>
-
     <application
         android:allowBackup="false"
         android:banner="@drawable/tv_banner"

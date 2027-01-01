@@ -12,8 +12,8 @@ android {
         applicationId = "com.nuvio.mpvbridge.v2"
         minSdk = 29
         targetSdk = 34
-        versionCode = 2
-        versionName = "2.0.2-v2-sdk33"
+        versionCode = 3
+        versionName = "2.0.3"
     }
 
     splits {
@@ -39,6 +39,8 @@ android {
                 storePassword = System.getenv("KEYSTORE_PASSWORD")
                 keyAlias = System.getenv("KEY_ALIAS")
                 keyPassword = System.getenv("KEY_PASSWORD") ?: System.getenv("KEYSTORE_PASSWORD")
+                enableV2Signing = true
+                enableV3Signing = true
             }
         }
     }
