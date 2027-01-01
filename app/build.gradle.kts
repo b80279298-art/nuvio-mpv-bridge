@@ -9,11 +9,11 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.nuvio.mpvbridge"
+        applicationId = "com.nuvio.mpvbridge.v2"
         minSdk = 29
         targetSdk = 34
         versionCode = 2
-        versionName = "2.0.0"
+        versionName = "2.0.0-v2"
     }
 
     splits {
