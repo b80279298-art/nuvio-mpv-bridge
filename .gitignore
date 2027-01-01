@@ -11,3 +11,4 @@ captures/
 *.jks
 app/release/
 libs/
+*.apk
