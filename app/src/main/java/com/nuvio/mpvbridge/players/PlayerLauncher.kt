@@ -53,15 +53,7 @@ class PlayerLauncher(private val context: Context) {
             }
         }
 
-        if (!title.isNullOrBlank()) {
-            intent.putExtra("title", title)
-            intent.putExtra(Intent.EXTRA_TITLE, title)
-        }
-        if (headers.isNotEmpty()) {
-            val headerArray = headers.entries.map { "${it.key}: ${it.value}" }.toTypedArray()
-            intent.putExtra("headers", headerArray)
-            intent.putExtra("http_headers", headerArray)
-        }
+        putStreamExtras(intent, title, headers)
 
         return try {
             if (player.detectionMethod != "KNOWN_PACKAGE" || player.canReceiveIntent) {
@@ -81,6 +73,49 @@ class PlayerLauncher(private val context: Context) {
             LaunchResult.Failed("Acesso negado ao abrir o player: ${e.message}", "security")
         } catch (e: Exception) {
             LaunchResult.Failed(e.message ?: "Falha ao abrir o player", "unknown")
+        }
+    }
+
+    fun launchChooser(
+        url: String,
+        title: String? = null,
+        headers: Map<String, String> = emptyMap(),
+        mimeType: String = "video/*"
+    ): LaunchResult {
+        val uri = try {
+            Uri.parse(url)
+        } catch (e: Exception) {
+            return LaunchResult.Failed("URL inválida", "invalid_url")
+        }
+        val view = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, mimeType)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        putStreamExtras(view, title, headers)
+        val chooser = Intent.createChooser(view, title ?: "Abrir com").apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return try {
+            context.startActivity(chooser)
+            LaunchResult.Launched("")
+        } catch (e: ActivityNotFoundException) {
+            LaunchResult.Failed("Nenhum aplicativo aceita este link.", "no_handler")
+        } catch (e: Exception) {
+            LaunchResult.Failed(e.message ?: "Falha ao abrir o seletor do sistema", "unknown")
+        }
+    }
+
+    private fun putStreamExtras(intent: Intent, title: String?, headers: Map<String, String>) {
+        if (!title.isNullOrBlank()) {
+            intent.putExtra("title", title)
+            intent.putExtra(Intent.EXTRA_TITLE, title)
+        }
+        if (headers.isNotEmpty()) {
+            val pairs = headers.entries.flatMap { listOf(it.key, it.value) }.toTypedArray()
+            val lines = headers.entries.map { "${it.key}: ${it.value}" }.toTypedArray()
+            intent.putExtra("headers", pairs)
+            intent.putExtra("http_headers", lines)
+            intent.putExtra("headers_array", lines)
         }
     }
 }

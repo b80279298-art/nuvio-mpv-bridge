@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "nuvio-mpv-bridge"
 include(":app")
+include(":libmpv-aar")
